@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ai_factory
+      POSTGRES_USER: ai_factory
+      POSTGRES_PASSWORD: ai_factory
+    ports:
+      - "15432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai_factory -d ai_factory"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  memory-service:
+    build:
+      context: .
+      dockerfile: services/memory-service/Dockerfile
+    ports:
+      - "18088:8088"
+    env_file:
+      - .env
+
+  controller:
+    build:
+      context: .
+      dockerfile: services/controller/Dockerfile
+    network_mode: host
+    env_file:
+      - .env
+    volumes:
+      - /root/.openclaw/workspace:/root/.openclaw/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      memory-service:
+        condition: service_started
+
+volumes:
+  postgres_data:

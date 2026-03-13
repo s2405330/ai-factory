@@ -1,0 +1,69 @@
+services:
+  postgres:
+    image: postgres:16
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    network_mode: host
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    network_mode: host
+    env_file:
+      - .env
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  memory-service:
+    build: ../services/memory-service
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}
+      QDRANT_URL: http://127.0.0.1:6333
+      MINIO_ENDPOINT: 127.0.0.1:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: aifactory-artifacts
+    restart: unless-stopped
+
+  controller:
+    build: ../services/controller
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}
+      MEMORY_API: http://127.0.0.1:8088
+      OPENCLAW_BASE_URL: http://127.0.0.1:18789
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
+      OPENCLAW_AGENT_ID: ${OPENCLAW_AGENT_ID}
+      TEAM_ID: ${TEAM_ID}
+      POLL_INTERVAL_SECONDS: 5
+      OPENCLAW_RESULT_WAIT_SECONDS: 180
+      OPENCLAW_RESULT_POLL_SECONDS: 5
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  qdrant_data:
+  minio_data:
